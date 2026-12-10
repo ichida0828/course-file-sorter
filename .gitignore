@@ -1,0 +1,4 @@
+# 実行時の記録や一時ファイル
+*.log
+*.tmp
+mapping.json

@@ -1,0 +1,60 @@
+# course-file-sorter
+
+ダウンロードした授業資料を、OneDrive の `授業資料\<学期>\<科目>` へ自動で移す Windows 用の小さな仕組み。
+
+- **manaba**: ブラウザー（Brave / Chrome）の拡張機能が、manaba からのダウンロードを
+  `ダウンロード\_授業資料_仕分け待ち\manaba_<コース番号>_<授業名>\` に保存する。
+  （Windows が残すダウンロード元の記録には `https://manaba.tsukuba.ac.jp/` しか残らず、授業を見分けられないため）
+- **Teams / SharePoint**: Windows が残すダウンロード元の記録（Zone.Identifier）のサイト名（例: `sites/AB12345__2026XY-group`）で見分ける。
+- PC 側の振り分け役（PowerShell）がログオン中ずっと動き、出どころと科目フォルダの対応表を見て移す。
+  初めての出どころのときは選択画面が出る。一度選べば、次からは自動。
+- それ以外のファイル、選択画面で「今回は移さない」を選んだファイルは、ダウンロードに残す。
+- 振り分け役が動き出す前からダウンロードにあったファイルには触らない。同名のファイルがあるときは ` (2)` を付ける（上書きしない）。
+
+## 構成
+
+| パス | 中身 |
+|---|---|
+| `extension/` | manaba 用の拡張機能（Manifest V3。権限は downloads・tabs、manaba のサイトだけ） |
+| `sorter/course-file-sorter.ps1` | 振り分け役（見張りと選択画面） |
+| `sorter/sorter-lib.ps1` | 振り分けの判断に使う関数（テスト対象） |
+| `sorter/install-task.ps1` | タスクスケジューラへの登録・削除 |
+| `tests/` | Pester のテスト |
+
+## セットアップ
+
+1. 拡張機能を入れる（Brave の場合）
+   1. `brave://extensions` を開き、右上の「デベロッパーモード」をオンにする。
+   2. 「パッケージ化されていない拡張機能を読み込む」で `extension` フォルダを選ぶ。
+   3. コードを更新したら、同じ画面で拡張機能の再読み込みボタンを押す。
+2. 振り分け役を登録する（管理者権限は不要）
+
+   ```powershell
+   powershell -NoProfile -ExecutionPolicy Bypass -File sorter\install-task.ps1
+   ```
+
+   スクリプトは `%LOCALAPPDATA%\CourseFileSorter` にコピーされ、タスク「Course file sorter」としてログオン時に起動する。
+   コードを更新したら、もう一度実行すると入れ替わる。消すときは `-Uninstall` を付ける。
+
+## 設定と記録
+
+`%LOCALAPPDATA%\CourseFileSorter\` に置く（登録し直しても消えない）。
+
+- `mapping.json`: 出どころ → 授業資料からの相対パス。例:
+  ```json
+  { "manaba:1234567": "2026秋\\compsci", "sp:AB12345__2026XY-group": "2026秋\\データ解析" }
+  ```
+  値が `*ignore*` の出どころは移さない。手で直してもよい（次のファイルから反映）。
+- `log.txt`: 移したファイル・残したファイルとその理由。
+
+学期は日付で決める（4〜9月は `<年>春`、10〜3月は `<年度>秋`）。選択画面の一覧で今の学期が先頭になり、新しい科目フォルダの初期値にも使う。
+
+授業資料フォルダの場所を変えたいときは、`course-file-sorter.ps1` を `-MaterialsDir <パス>` 付きで起動する（`install-task.ps1` の引数を直す）。
+
+## テスト
+
+```powershell
+Invoke-Pester tests
+```
+
+Windows PowerShell 5.1 と Pester 3 で確認している。スクリプトは UTF-8（BOM 付き）で保存する（PowerShell 5.1 が日本語を正しく読むため）。

@@ -1,0 +1,9 @@
+{
+  "manifest_version": 3,
+  "name": "授業資料の仕分け（manaba）",
+  "version": "0.1.0",
+  "description": "manaba から資料をダウンロードしたとき、コース番号と授業名のフォルダに入れて、PC の振り分け役が科目を見分けられるようにする。",
+  "permissions": ["downloads", "tabs"],
+  "host_permissions": ["https://manaba.tsukuba.ac.jp/*"],
+  "background": { "service_worker": "background.js" }
+}
