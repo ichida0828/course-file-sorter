@@ -19,6 +19,17 @@ Describe 'Get-SourceKey' {
         $r.Label | Should Be '計算機科学'
         $r.Kind | Should Be 'manaba'
     }
+    It '仕分け待ちのファイル名の印からコース番号と授業名を取り、元の名前に戻す' {
+        $r = Get-SourceKey "$dl\_授業資料_仕分け待ち\[manaba_7654321_ネットワーク科学] L7 (1).pdf" $dl ''
+        $r.Key | Should Be 'manaba:7654321'
+        $r.Label | Should Be 'ネットワーク科学'
+        $r.Name | Should Be 'L7 (1).pdf'
+    }
+    It '授業名の無い印でも番号は取れる' {
+        $r = Get-SourceKey "$dl\_授業資料_仕分け待ち\[manaba_42] a.pdf" $dl ''
+        $r.Key | Should Be 'manaba:42'
+        $r.Name | Should Be 'a.pdf'
+    }
     It '授業名が無い manaba フォルダでも番号は取れる' {
         (Get-SourceKey "$dl\_授業資料_仕分け待ち\manaba_42\a.pdf" $dl '').Key | Should Be 'manaba:42'
     }

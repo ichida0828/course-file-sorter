@@ -26,14 +26,20 @@ function ConvertFrom-UrlEncodingDeep([string]$Text) {
 }
 
 # ファイルの「出どころ」を見分ける。対象外なら $null
-#   manaba : 拡張機能が作る _授業資料_仕分け待ち\manaba_<番号>_<授業名>\ の中 → Key = manaba:<番号>
+#   manaba : 拡張機能が保存する _授業資料_仕分け待ち\[manaba_<番号>_<授業名>] <元の名前> → Key = manaba:<番号>
+#            （前の版の _授業資料_仕分け待ち\manaba_<番号>_<授業名>\<元の名前> も読める）
 #   Teams  : Zone.Identifier の URL に o365tsukuba.sharepoint.com/sites/<名前> → Key = sp:<名前>
+# 戻り値の Name は移した先で使う名前（manaba の印を外したもの）
 function Get-SourceKey([string]$Path, [string]$DownloadsDir, [string]$ZoneText) {
     $root = $DownloadsDir.TrimEnd('\') + '\'
+    $name = [System.IO.Path]::GetFileName($Path)
     if ($Path.StartsWith($root, [System.StringComparison]::OrdinalIgnoreCase)) {
         $parts = $Path.Substring($root.Length).Split('\')
+        if ($parts.Count -eq 2 -and $parts[0] -eq $script:StagingName -and $name -match '^\[manaba_(\d+)(?:_([^\]]*))?\] ?(.+)$') {
+            return @{ Key = "manaba:$($Matches[1])"; Label = "$($Matches[2])"; Kind = 'manaba'; Name = $Matches[3] }
+        }
         if ($parts.Count -ge 3 -and $parts[0] -eq $script:StagingName -and $parts[1] -match '^manaba_(\d+)(?:_(.*))?$') {
-            return @{ Key = "manaba:$($Matches[1])"; Label = "$($Matches[2])"; Kind = 'manaba' }
+            return @{ Key = "manaba:$($Matches[1])"; Label = "$($Matches[2])"; Kind = 'manaba'; Name = $name }
         }
     }
     if ($ZoneText) {
@@ -42,7 +48,7 @@ function Get-SourceKey([string]$Path, [string]$DownloadsDir, [string]$ZoneText) 
             $url = ConvertFrom-UrlEncodingDeep $Matches[2].Trim()
             if ($url -match 'o365tsukuba\.sharepoint\.com/sites/([^/?&#\s]+)') {
                 $site = $Matches[1]
-                return @{ Key = "sp:$site"; Label = $site; Kind = 'teams' }
+                return @{ Key = "sp:$site"; Label = $site; Kind = 'teams'; Name = $name }
             }
         }
     }

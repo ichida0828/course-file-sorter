@@ -130,16 +130,18 @@ function Show-CourseDialog([string]$FileName, [hashtable]$Info, [string[]]$Folde
 }
 
 # 移さないファイル: 仕分け待ちの中にあればダウンロード直下に戻す。戻した先のパスを返す
-function Restore-ToDownloads([string]$Path) {
+function Restore-ToDownloads([string]$Path, [string]$Name = '') {
     if (-not $Path.StartsWith($StagingDir + '\', [System.StringComparison]::OrdinalIgnoreCase)) { return $Path }
-    $dest = Get-UniquePath $DownloadsDir ([System.IO.Path]::GetFileName($Path))
+    if (-not $Name) { $Name = [System.IO.Path]::GetFileName($Path) }
+    $dest = Get-UniquePath $DownloadsDir $Name
     Move-Item -LiteralPath $Path -Destination $dest
     return $dest
 }
 
 # 仕分け待ちの中の空になったフォルダを消す（仕分け待ち自体は残す）
 function Remove-EmptyStaging {
-    if (-not (Test-Path -LiteralPath $StagingDir)) { return }
+    # 仕分け待ちは常に用意しておく（Brave が保存場所を聞く設定のとき、無いフォルダは開けないため）
+    if (-not (Test-Path -LiteralPath $StagingDir)) { New-Item -ItemType Directory -Force -Path $StagingDir | Out-Null; return }
     Get-ChildItem -LiteralPath $StagingDir -Directory | Where-Object { -not (Get-ChildItem -LiteralPath $_.FullName -Force) } |
         ForEach-Object { Remove-Item -LiteralPath $_.FullName -ErrorAction SilentlyContinue }
 }
@@ -149,13 +151,21 @@ $handled = New-Object 'System.Collections.Generic.HashSet[string]' ([System.Stri
 function Invoke-SortFile([string]$Path) {
     $name = [System.IO.Path]::GetFileName($Path)
     $info = Get-SourceKey $Path $DownloadsDir (Get-ZoneText $Path)
-    if (-not $info) { return }   # 対象外（manaba・Teams 以外）は何もしない
+    if (-not $info) {
+        # 対象外（manaba・Teams 以外）は何もしない。印の無いファイルが仕分け待ちにあれば（保存時に名前を変えたなど）ダウンロードに戻す
+        if ($Path.StartsWith($StagingDir + '\', [System.StringComparison]::OrdinalIgnoreCase)) {
+            $kept = Restore-ToDownloads $Path $name; [void]$handled.Add($kept)
+            Write-Log "残した（仕分け待ちにあったが印が無い）  $name"
+        }
+        return
+    }
+    $name = $info.Name   # manaba の印を外した名前
 
     $map = Read-Mapping $MappingPath
     $rel = $map[$info.Key]
     if (-not $rel) {
         if (-not (Test-Path -LiteralPath $MaterialsDir)) {
-            $kept = Restore-ToDownloads $Path; [void]$handled.Add($kept)
+            $kept = Restore-ToDownloads $Path $name; [void]$handled.Add($kept)
             Write-Log "残した（授業資料フォルダが無い: $MaterialsDir）  $name  [$($info.Key)]"
             return
         }
@@ -175,19 +185,19 @@ function Invoke-SortFile([string]$Path) {
             Write-Log "今後は移さない出どころに登録  [$($info.Key)]"
             $rel = $script:IgnoreValue
         } else {
-            $kept = Restore-ToDownloads $Path; [void]$handled.Add($kept)
+            $kept = Restore-ToDownloads $Path $name; [void]$handled.Add($kept)
             Write-Log "残した（今回は移さない）  $name  [$($info.Key)]"
             return
         }
     }
 
     if ($rel -eq $script:IgnoreValue) {
-        $kept = Restore-ToDownloads $Path; [void]$handled.Add($kept)
+        $kept = Restore-ToDownloads $Path $name; [void]$handled.Add($kept)
         Write-Log "残した（移さない出どころ）  $name  [$($info.Key)]"
         return
     }
     if (-not (Test-RelativeFolder $rel)) {
-        $kept = Restore-ToDownloads $Path; [void]$handled.Add($kept)
+        $kept = Restore-ToDownloads $Path $name; [void]$handled.Add($kept)
         Write-Log "残した（対応表の行き先が正しくない: $rel）  $name  [$($info.Key)]"
         return
     }

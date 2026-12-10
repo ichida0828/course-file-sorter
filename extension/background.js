@@ -1,5 +1,5 @@
 // manaba からのダウンロードだけ、保存先を
-//   ダウンロード\_授業資料_仕分け待ち\manaba_<コース番号>_<授業名>\<ファイル名>
+//   ダウンロード\_授業資料_仕分け待ち\[manaba_<コース番号>_<授業名>] <ファイル名>
 // に変える。PC 側の振り分け役（sorter/course-file-sorter.ps1）がこのフォルダ名で科目を見分ける。
 // manaba 以外のダウンロードと、コース番号が分からないダウンロードには触らない。
 //
@@ -21,7 +21,7 @@ function courseFrom(url) {
 function cleanLabel(title) {
   return (title || '')
     .replace(/\s*[-|｜]\s*manaba.*$/i, '')
-    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/[\\/:*?"<>|\[\]\u0000-\u001f]/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
     .slice(0, 40)
@@ -88,8 +88,10 @@ chrome.downloads.onDeterminingFilename.addListener((item, suggest) => {
     const course = await findCourse(item);
     if (!course) return suggest();
     const title = (await loadState()).titles[course] || '';
-    const folder = title ? `manaba_${course}_${title}` : `manaba_${course}`;
-    suggest({ filename: `${STAGING}/${folder}/${baseName(item.filename)}`, conflictAction: 'uniquify' });
+    // 保存場所を聞く設定でも開けるよう、フォルダは振り分け役が常に用意している仕分け待ちの1つだけにし、
+    // コース番号と授業名はファイル名の頭に付ける（振り分け役が移すときに外す）
+    const mark = title ? `manaba_${course}_${title}` : `manaba_${course}`;
+    suggest({ filename: `${STAGING}/[${mark}] ${baseName(item.filename)}`, conflictAction: 'uniquify' });
   })().catch(() => suggest());
   return true; // suggest を非同期で呼ぶ
 });
