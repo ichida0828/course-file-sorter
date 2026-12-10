@@ -111,6 +111,51 @@ function Save-Mapping([string]$Path, [hashtable]$Map) {
     Move-Item -LiteralPath $tmp -Destination $Path -Force
 }
 
+# 比べるための正規化: 小文字にし、空白・記号・全角半角の違いを除く
+function ConvertTo-MatchKey([string]$Text) {
+    if (-not $Text) { return '' }
+    $t = $Text.Normalize([System.Text.NormalizationForm]::FormKC).ToLowerInvariant()
+    return ($t -replace '[\s_\-・･()（）\[\]［］「」『』【】<>＜＞:：/／\\,，.．、。!！?？]', '')
+}
+
+# 2つの文字列の最長共通部分文字列の長さ
+function Get-LongestCommonLength([string]$A, [string]$B) {
+    if (-not $A -or -not $B) { return 0 }
+    $best = 0
+    $prev = New-Object int[] ($B.Length + 1)
+    for ($i = 1; $i -le $A.Length; $i++) {
+        $cur = New-Object int[] ($B.Length + 1)
+        for ($j = 1; $j -le $B.Length; $j++) {
+            if ($A[$i - 1] -eq $B[$j - 1]) { $cur[$j] = $prev[$j - 1] + 1; if ($cur[$j] -gt $best) { $best = $cur[$j] } }
+        }
+        $prev = $cur
+    }
+    return $best
+}
+
+# 授業名・チーム名にいちばん近い科目フォルダ（学期\科目）を選ぶ。近いものが無ければ $null
+#   完全一致 > 一方が他方を含む > 共通部分が長い。同じ点なら今の学期を優先
+function Find-BestFolder([string]$Label, [string[]]$Folders, [string]$Semester) {
+    $key = ConvertTo-MatchKey $Label
+    if (-not $key -or -not $Folders) { return $null }
+    $bestRel = $null; $bestScore = 0
+    foreach ($rel in $Folders) {
+        $parts = $rel.Split('\')
+        $name = ConvertTo-MatchKey $parts[-1]
+        if (-not $name) { continue }
+        if ($name -eq $key) { $score = 100 }
+        elseif ($key.Contains($name) -or $name.Contains($key)) { $score = 70 + 20 * [Math]::Min($name.Length, $key.Length) / [Math]::Max($name.Length, $key.Length) }
+        else {
+            $lcs = Get-LongestCommonLength $key $name
+            $score = if ($lcs -ge 2) { 60 * $lcs / [Math]::Max($name.Length, $key.Length) } else { 0 }
+        }
+        if ($parts[0] -eq $Semester) { $score += 5 }
+        if ($score -gt $bestScore) { $bestScore = $score; $bestRel = $rel }
+    }
+    if ($bestScore -ge 35) { return $bestRel }
+    return $null
+}
+
 # 新しい科目フォルダ名の初期値（授業名・チーム名から、使えない文字を除く）
 function Get-DefaultFolderName([string]$Label, [string]$Semester) {
     $name = ($Label -replace '[\\/:*?"<>|]', ' ' -replace '\s+', ' ').Trim().TrimEnd('.')

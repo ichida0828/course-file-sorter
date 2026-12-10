@@ -81,6 +81,18 @@ Describe 'Test-RelativeFolder' {
     It '空の区切りはだめ'      { Test-RelativeFolder '2026秋\\x' | Should Be $false }
 }
 
+Describe 'Find-BestFolder' {
+    $folders = @('2026秋\compsci', '2026秋\データ解析', '2026秋\ネットワーク科学', '2026秋\経営_機械学習', '2025秋\データサイエンス', '2025秋\英語', '2026秋\英語')
+    It '同じ名前を選ぶ' { Find-BestFolder 'ネットワーク科学' $folders '2026秋' | Should Be '2026秋\ネットワーク科学' }
+    It '空白や記号の違いは無視する' { Find-BestFolder 'ネットワーク 科学' $folders '2026秋' | Should Be '2026秋\ネットワーク科学' }
+    It '授業名が科目名を含むとき' { Find-BestFolder 'データ解析 (2026秋AB)' $folders '2026秋' | Should Be '2026秋\データ解析' }
+    It '同じ名前が複数学期にあれば今の学期' { Find-BestFolder '英語' $folders '2026秋' | Should Be '2026秋\英語' }
+    It '一部が共通（機械学習）' { Find-BestFolder '経営と機械学習' $folders '2026秋' | Should Be '2026秋\経営_機械学習' }
+    It '全角英数も同じに扱う' { Find-BestFolder 'ＣＯＭＰＳＣＩ' $folders '2026秋' | Should Be '2026秋\compsci' }
+    It '似ていなければ選ばない' { Find-BestFolder 'ZZ99999__2026XY-group' $folders '2026秋' | Should Be $null }
+    It '授業名が無ければ選ばない' { Find-BestFolder '' $folders '2026秋' | Should Be $null }
+}
+
 Describe '対応表と一覧' {
     $root = Join-Path $env:TEMP ('cfs-test-' + [guid]::NewGuid())
     New-Item -ItemType Directory -Path "$root\2025秋\英語", "$root\2026秋\compsci", "$root\2026秋\データ解析", "$root\2026春\離散数学", "$root\_設定" | Out-Null

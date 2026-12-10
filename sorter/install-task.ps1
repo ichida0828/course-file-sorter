@@ -12,7 +12,7 @@ param([switch]$Uninstall)
 $ErrorActionPreference = 'Stop'
 $TaskName = 'Course file sorter'
 $Dir = Join-Path $env:LOCALAPPDATA 'CourseFileSorter'
-$Files = 'course-file-sorter.ps1', 'sorter-lib.ps1'
+$Files = 'course-file-sorter.ps1', 'sorter-lib.ps1', 'sorter-ui.ps1'
 
 # 動いている振り分け役を止める（登録し直す前・削除する前）
 if (Get-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue) { Stop-ScheduledTask -TaskName $TaskName -ErrorAction SilentlyContinue }

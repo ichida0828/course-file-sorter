@@ -10,6 +10,9 @@
 - **Teams / SharePoint**: Windows が残すダウンロード元の記録（Zone.Identifier）のサイト名（例: `sites/AB12345__2026XY-group`）で見分ける。
 - PC 側の振り分け役（PowerShell）がログオン中ずっと動き、出どころと科目フォルダの対応表を見て移す。
   初めての出どころのときは選択画面が出る。一度選べば、次からは自動。
+  選択画面は Windows のライト／ダークとアクセント色に合わせて表示し、授業名に近い科目フォルダを「おすすめ」として最初から選んでおく。
+  一覧は今の学期だけを出し、検索欄で絞り込める。
+- 移したときは右下に通知を出す（押すとフォルダ、ボタンでファイルを開ける）。通知が要らなければ `-NoToast` を付けて起動する。
 - それ以外のファイル、選択画面で「今回は移さない」を選んだファイルは、ダウンロードに残す。
 - 振り分け役が動き出す前からダウンロードにあったファイルには触らない。同名のファイルがあるときは ` (2)` を付ける（上書きしない）。
 
@@ -18,8 +21,9 @@
 | パス | 中身 |
 |---|---|
 | `extension/` | manaba 用の拡張機能（Manifest V3。権限は downloads・tabs、manaba のサイトだけ） |
-| `sorter/course-file-sorter.ps1` | 振り分け役（見張りと選択画面） |
+| `sorter/course-file-sorter.ps1` | 振り分け役（見張り） |
 | `sorter/sorter-lib.ps1` | 振り分けの判断に使う関数（テスト対象） |
+| `sorter/sorter-ui.ps1` | 選択画面（WPF）と、移したときの通知 |
 | `sorter/install-task.ps1` | タスクスケジューラへの登録・削除 |
 | `tests/` | Pester のテスト |
 
@@ -57,6 +61,13 @@
 
 ```powershell
 Invoke-Pester tests
+```
+
+画面の見た目は、ファイルを動かさずに確かめられる:
+
+```powershell
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\preview-ui.ps1 -Label ネットワーク科学   # 選択画面
+powershell -NoProfile -ExecutionPolicy Bypass -File tests\preview-ui.ps1 -Toast                     # 通知
 ```
 
 Windows PowerShell 5.1 と Pester 3 で確認している。スクリプトは UTF-8（BOM 付き）で保存する（PowerShell 5.1 が日本語を正しく読むため）。
