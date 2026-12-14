@@ -71,3 +71,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File tests\preview-ui.ps1 -Toast 
 ```
 
 Windows PowerShell 5.1 と Pester 3 で確認している。スクリプトは UTF-8（BOM 付き）で保存する（PowerShell 5.1 が日本語を正しく読むため）。
+
+## ライセンス
+
+MIT License（[LICENSE](LICENSE)）
